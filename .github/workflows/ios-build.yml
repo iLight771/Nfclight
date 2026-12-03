@@ -22,11 +22,11 @@ jobs:
         mkdir -p build/Nfclight.app
         mkdir -p build/Payload
 
-    # Компилируем Swift файлы в бинарник (используем swiftc, а не xcodebuild)
+    # Компилируем Swift файлы в бинарник (теперь под iOS 15.0)
     - name: Compile Swift Files
       run: |
         xcrun swiftc -sdk $(xcrun --sdk iphoneos --show-sdk-path) \
-          -target arm64-apple-ios14.0 \
+          -target arm64-apple-ios15.0 \
           -framework SwiftUI -framework UIKit -framework CoreNFC \
           -o build/Nfclight.app/Nfclight \
           nfclight/nfclightApp.swift \
