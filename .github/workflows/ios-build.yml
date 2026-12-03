@@ -16,43 +16,59 @@ jobs:
     - name: Select Xcode
       run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
 
-    # Устанавливаем Tuist через официальный GitHub Action (без Homebrew)
-    - name: Install Tuist
-      uses: tuist/action@v1
-      with:
-        version: 4.63.0
-
-    - name: Create Project.swift
+    - name: Setup App Bundle
       run: |
-        cat << 'EOF' > Project.swift
-        import ProjectDescription
+        mkdir -p build/Nfclight.app
+        mkdir -p build/Payload
 
-        let project = Project(
-            name: "Nfclight",
-            targets: [
-                .target(
-                    name: "Nfclight",
-                    destinations: .iOS,
-                    product: .app,
-                    bundleId: "com.yourname.nfclight",
-                    deploymentTargets: .iOS("15.0"),
-                    infoPlist: .extendingDefault(
-                        with: [
-                            "CFBundleDisplayName": "nfclight",
-                            "NFCReaderUsageDescription": "Для сканирования NFC меток",
-                            "com.apple.developer.nfc.readersession.iso7816.select-identifiers": ["D2760000850101"]
-                        ]
-                    ),
-                    sources: ["nfclight/"],
-                    entitlements: .file(path: "Nfclight.entitlements")
-                )
-            ]
-        )
+    # Компилируем Swift файлы с нужными флагами
+    - name: Compile Swift Files
+      run: |
+        xcrun swiftc -sdk $(xcrun --sdk iphoneos --show-sdk-path) \
+          -target arm64-apple-ios15.0 \
+          -framework SwiftUI -framework UIKit -framework CoreNFC \
+          -o build/Nfclight.app/Nfclight \
+          nfclight/nfclightApp.swift \
+          nfclight/ContentView.swift \
+          nfclight/NFCManager.swift
+
+    # Создаем Info.plist с ключами для NFC
+    - name: Create Info.plist
+      run: |
+        cat << 'EOF' > build/Nfclight.app/Info.plist
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>CFBundleExecutable</key>
+            <string>Nfclight</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.yourname.nfclight</string>
+            <key>CFBundleName</key>
+            <string>nfclight</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>NFCReaderUsageDescription</key>
+            <string>Для сканирования NFC меток</string>
+            <key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+            <array>
+                <string>D2760000850101</string>
+            </array>
+            <key>UILaunchScreen</key>
+            <dict/>
+            <key>UIApplicationSceneManifest</key>
+            <dict>
+                <key>UIApplicationSupportsMultipleScenes</key>
+                <false/>
+            </dict>
+        </dict>
+        </plist>
         EOF
 
+    # Создаем Entitlements (только TAG)
     - name: Create Entitlements
       run: |
-        cat << 'EOF' > Nfclight.entitlements
+        cat << 'EOF' > build/Nfclight.app/Nfclight.entitlements
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
         <plist version="1.0">
@@ -65,26 +81,11 @@ jobs:
         </plist>
         EOF
 
-    - name: Generate Xcode Project
-      run: tuist generate
-
-    - name: Build with xcodebuild
-      run: |
-        xcodebuild -project Nfclight.xcodeproj \
-          -scheme Nfclight \
-          -configuration Release \
-          -sdk iphoneos \
-          -destination 'generic/platform=iOS' \
-          -derivedDataPath build \
-          CODE_SIGNING_ALLOWED=NO \
-          CODE_SIGNING_REQUIRED=NO \
-          CODE_SIGN_IDENTITY="" \
-          build
-
     - name: Package IPA
       run: |
-        mkdir -p Payload
-        cp -R build/Build/Products/Release-iphoneos/Nfclight.app Payload/
+        cp -R build/Nfclight.app build/Payload/
+        cp build/Nfclight.app/Nfclight.entitlements build/Payload/Nfclight.app/
+        cd build
         zip -qry Nfclight-unsigned.ipa Payload
         unzip -l Nfclight-unsigned.ipa
 
@@ -92,4 +93,4 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: Nfclight-unsigned
-        path: Nfclight-unsigned.ipa
+        path: build/Nfclight-unsigned.ipa
