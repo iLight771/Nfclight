@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15-intel # Используем Intel, чтобы избежать очередей
     
     steps:
     - name: Checkout code
@@ -62,16 +62,35 @@ jobs:
         </plist>
         EOF
 
+    # Создаем Entitlements для NFC
+    - name: Create Entitlements
+      run: |
+        cat << 'EOF' > build/Nfclight.app/Nfclight.entitlements
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>com.apple.developer.nfc.readersession.formats</key>
+            <array>
+                <string>NDEF</string>
+                <string>TAG</string>
+            </array>
+        </dict>
+        </plist>
+        EOF
+
     # Упаковываем в IPA (ИСПРАВЛЕННЫЙ ШАГ)
     - name: Package IPA
       run: |
         # Копируем .app в папку Payload
         cp -R build/Nfclight.app build/Payload/
         
+        # Копируем entitlements внутрь приложения
+        cp build/Nfclight.app/Nfclight.entitlements build/Payload/Nfclight.app/
+        
         # Заходим в папку build, где лежит Payload
         cd build
-        
-        # Создаем архив. Важно: архивируем именно папку Payload, находясь рядом с ней
+        # Создаем архив
         zip -qry Nfclight-unsigned.ipa Payload
         
         # Выводим содержимое архива в логи для проверки
