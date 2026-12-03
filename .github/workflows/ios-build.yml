@@ -16,12 +16,12 @@ jobs:
     - name: Select Xcode
       run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
 
-    # Устанавливаем Tuist через Homebrew (официальный способ для CI)
+    # Устанавливаем Tuist через Homebrew (с подключением tap)
     - name: Install Tuist
       run: |
+        brew tap tuist/tuist
         brew install --formula tuist
 
-    # Создаем минимальный Project.swift для Tuist
     - name: Create Project.swift
       run: |
         cat << 'EOF' > Project.swift
@@ -50,7 +50,6 @@ jobs:
         )
         EOF
 
-    # Создаем файл Entitlements
     - name: Create Entitlements
       run: |
         cat << 'EOF' > Nfclight.entitlements
@@ -66,11 +65,9 @@ jobs:
         </plist>
         EOF
 
-    # Генерируем .xcodeproj
     - name: Generate Xcode Project
       run: tuist generate
 
-    # Собираем приложение через xcodebuild
     - name: Build with xcodebuild
       run: |
         xcodebuild -project Nfclight.xcodeproj \
@@ -84,7 +81,6 @@ jobs:
           CODE_SIGN_IDENTITY="" \
           build
 
-    # Упаковываем в IPA
     - name: Package IPA
       run: |
         mkdir -p Payload
