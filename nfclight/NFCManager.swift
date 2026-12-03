@@ -1,7 +1,6 @@
 import Foundation
 import CoreNFC
 
-// MARK: - Модель для UI
 struct NFCScanResult: Identifiable {
     let id = UUID()
     let type: String
@@ -10,7 +9,6 @@ struct NFCScanResult: Identifiable {
     let isLocked: Bool?
 }
 
-// MARK: - Основной менеджер
 class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
     
     @Published var lastResult: NFCScanResult?
@@ -24,9 +22,9 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         case read
         case write(String)
         case lock
+        case erase // <--- НОВОЕ ДЕЙСТВИЕ
     }
     
-    // 1. Запуск сессии
     func startSession(action: Action) {
         guard NFCTagReaderSession.readingAvailable else {
             self.statusMessage = "NFC недоступен на этом устройстве"
@@ -42,7 +40,6 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         session?.begin()
     }
     
-    // 2. Обнаружение метки
     func tagReaderSession(_ session: NFCTagReaderSession, didDetect tags: [NFCTag]) {
         guard let tag = tags.first else { return }
         
@@ -62,23 +59,21 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
     }
     
-    // 3. Логика работы с меткой
     private func handleMiFareTag(_ tag: NFCMiFareTag, session: NFCTagReaderSession) {
         let uidString = tag.identifier.map { String(format: "%02X", $0) }.joined()
         
         switch currentAction {
         case .read:
             readTag(tag, uid: uidString, session: session)
-            
         case .write(let text):
             writeTag(tag, uid: uidString, text: text, session: session)
-            
         case .lock:
             lockTag(tag, uid: uidString, session: session)
+        case .erase: // <--- НОВЫЙ ВЫЗОВ
+            eraseTag(tag, uid: uidString, session: session)
         }
     }
     
-    // 4. Чтение NDEF
     private func readTag(_ tag: NFCMiFareTag, uid: String, session: NFCTagReaderSession) {
         tag.queryNDEFStatus { status, capacity, error in
             var text = "Нет данных NDEF"
@@ -107,7 +102,6 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
     }
     
-    // 5. Запись NDEF
     private func writeTag(_ tag: NFCMiFareTag, uid: String, text: String, session: NFCTagReaderSession) {
         guard let payload = text.data(using: .utf8) else {
             session.invalidate(errorMessage: "Ошибка кодирования текста")
@@ -131,7 +125,24 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
     }
     
-    // 6. Блокировка (Lock)
+    // НОВЫЙ МЕТОД: Очистка метки (запись пустого NDEF)
+    private func eraseTag(_ tag: NFCMiFareTag, uid: String, session: NFCTagReaderSession) {
+        let emptyMessage = NFCNDEFMessage(records: [])
+        
+        tag.writeNDEF(emptyMessage) { error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    self.statusMessage = "Ошибка очистки: \(error.localizedDescription)"
+                } else {
+                    self.statusMessage = "Метка успешно очищена"
+                    self.lastResult = NFCScanResult(type: "MiFare", uid: uid, ndefText: "Пусто", isLocked: false)
+                }
+                self.isScanning = false
+                session.invalidate()
+            }
+        }
+    }
+    
     private func lockTag(_ tag: NFCMiFareTag, uid: String, session: NFCTagReaderSession) {
         let lockCommand = Data([0xA2, 0x02, 0x00, 0x00, 0xFF, 0xFF])
         
@@ -149,7 +160,6 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
     }
     
-    // MARK: - Делегаты сессии
     func tagReaderSessionDidBecomeActive(_ session: NFCTagReaderSession) {}
     
     func tagReaderSession(_ session: NFCTagReaderSession, didInvalidateWithError error: Error) {
