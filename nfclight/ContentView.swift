@@ -43,6 +43,7 @@ struct ContentView: View {
                     }) {
                         Label("Сканировать", systemImage: "wave.3.right")
                             .frame(maxWidth: .infinity)
+                            .foregroundColor(.white) // Исправлен цвет текста на кнопке
                     }
                     .buttonStyle(.borderedProminent)
                     
@@ -61,7 +62,7 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .tint(.red)
+                    .tint(.red) // Работает на iOS 15+
                 }
                 .padding()
                 .disabled(nfcManager.isScanning)
