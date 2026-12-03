@@ -16,10 +16,10 @@ jobs:
     - name: Select Xcode
       run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
 
-    # Генерируем пустой Xcode проект с помощью Tuist (утилита для генерации проектов)
+    # Устанавливаем Tuist через Homebrew (официальный способ для CI)
     - name: Install Tuist
       run: |
-        curl -Ls https://install.tuist.io | bash
+        brew install --formula tuist
 
     # Создаем минимальный Project.swift для Tuist
     - name: Create Project.swift
@@ -70,7 +70,7 @@ jobs:
     - name: Generate Xcode Project
       run: tuist generate
 
-    # Собираем приложение через xcodebuild (теперь с правильной структурой)
+    # Собираем приложение через xcodebuild
     - name: Build with xcodebuild
       run: |
         xcodebuild -project Nfclight.xcodeproj \
