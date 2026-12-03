@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel # Используем Intel, чтобы избежать очередей
+    runs-on: macos-15-intel
     
     steps:
     - name: Checkout code
@@ -16,13 +16,11 @@ jobs:
     - name: Select Xcode
       run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
 
-    # Создаем структуру приложения вручную
     - name: Setup App Bundle
       run: |
         mkdir -p build/Nfclight.app
         mkdir -p build/Payload
 
-    # Компилируем Swift файлы в бинарник
     - name: Compile Swift Files
       run: |
         xcrun swiftc -sdk $(xcrun --sdk iphoneos --show-sdk-path) \
@@ -33,7 +31,6 @@ jobs:
           nfclight/ContentView.swift \
           nfclight/NFCManager.swift
 
-    # Создаем Info.plist
     - name: Create Info.plist
       run: |
         cat << 'EOF' > build/Nfclight.app/Info.plist
@@ -51,6 +48,10 @@ jobs:
             <string>APPL</string>
             <key>NFCReaderUsageDescription</key>
             <string>Для сканирования NFC меток</string>
+            <key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+            <array>
+                <string>D2760000850101</string>
+            </array>
             <key>UILaunchScreen</key>
             <dict/>
             <key>UIApplicationSceneManifest</key>
@@ -62,7 +63,6 @@ jobs:
         </plist>
         EOF
 
-    # Создаем Entitlements для NFC
     - name: Create Entitlements
       run: |
         cat << 'EOF' > build/Nfclight.app/Nfclight.entitlements
@@ -79,25 +79,14 @@ jobs:
         </plist>
         EOF
 
-    # Упаковываем в IPA (ИСПРАВЛЕННЫЙ ШАГ)
     - name: Package IPA
       run: |
-        # Копируем .app в папку Payload
         cp -R build/Nfclight.app build/Payload/
-        
-        # Копируем entitlements внутрь приложения
         cp build/Nfclight.app/Nfclight.entitlements build/Payload/Nfclight.app/
-        
-        # Заходим в папку build, где лежит Payload
         cd build
-        # Создаем архив
         zip -qry Nfclight-unsigned.ipa Payload
-        
-        # Выводим содержимое архива в логи для проверки
-        echo "=== Содержимое IPA ==="
         unzip -l Nfclight-unsigned.ipa
 
-    # Загружаем результат
     - name: Upload Artifact
       uses: actions/upload-artifact@v4
       with:
