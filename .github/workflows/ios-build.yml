@@ -22,7 +22,7 @@ jobs:
         mkdir -p build/Nfclight.app
         mkdir -p build/Payload
 
-    # Компилируем Swift файлы в бинарник (теперь под iOS 15.0)
+    # Компилируем Swift файлы в бинарник
     - name: Compile Swift Files
       run: |
         xcrun swiftc -sdk $(xcrun --sdk iphoneos --show-sdk-path) \
@@ -62,12 +62,21 @@ jobs:
         </plist>
         EOF
 
-    # Упаковываем в IPA
+    # Упаковываем в IPA (ИСПРАВЛЕННЫЙ ШАГ)
     - name: Package IPA
       run: |
+        # Копируем .app в папку Payload
         cp -R build/Nfclight.app build/Payload/
+        
+        # Заходим в папку build, где лежит Payload
         cd build
+        
+        # Создаем архив. Важно: архивируем именно папку Payload, находясь рядом с ней
         zip -qry Nfclight-unsigned.ipa Payload
+        
+        # Выводим содержимое архива в логи для проверки
+        echo "=== Содержимое IPA ==="
+        unzip -l Nfclight-unsigned.ipa
 
     # Загружаем результат
     - name: Upload Artifact
