@@ -43,9 +43,9 @@ struct ContentView: View {
                     }) {
                         Label("Сканировать", systemImage: "wave.3.right")
                             .frame(maxWidth: .infinity)
-                            .foregroundColor(.white) // Исправлен цвет текста на кнопке
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
+                    .tint(.blue)
                     
                     Button(action: {
                         nfcManager.startSession(action: .write(writeText))
@@ -55,6 +55,16 @@ struct ContentView: View {
                     }
                     .buttonStyle(.bordered)
                     
+                    // НОВАЯ КНОПКА ОЧИСТКИ
+                    Button(action: {
+                        nfcManager.startSession(action: .erase)
+                    }) {
+                        Label("Очистить метку", systemImage: "trash")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                    
                     Button(action: {
                         nfcManager.startSession(action: .lock)
                     }) {
@@ -62,7 +72,7 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
-                    .tint(.red) // Работает на iOS 15+
+                    .tint(.red)
                 }
                 .padding()
                 .disabled(nfcManager.isScanning)
