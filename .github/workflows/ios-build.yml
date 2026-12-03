@@ -2,47 +2,76 @@ name: Build nfclight IPA
 
 on:
   push:
-    branches: [ main ]
-  workflow_dispatch: # Позволяет запускать сборку вручную кнопкой
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build Unsigned IPA
     runs-on: macos-15
+    
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+    - name: Checkout code
+      uses: actions/checkout@v4
 
-      # 1. Настройка окружения (если нужно)
-      - name: Select Xcode version
-        run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
+    - name: Select Xcode
+      run: sudo xcode-select -s /Applications/Xcode_16.2.app/Contents/Developer
 
-      # 2. Сборка проекта БЕЗ подписи
-      # Внимание: Замените Nfclight.xcodeproj и Nfclight на ваши реальные названия, если они отличаются
-      - name: Build Unsigned App
-        run: |
-          xcodebuild -project Nfclight.xcodeproj \
-            -scheme Nfclight \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+    # Создаем структуру приложения вручную
+    - name: Setup App Bundle
+      run: |
+        mkdir -p build/Nfclight.app
+        mkdir -p build/Payload
 
-      # 3. Упаковка в IPA
-      - name: Package to IPA
-        run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/Nfclight.app Payload/
-          zip -qry Nfclight-unsigned.ipa Payload
+    # Компилируем Swift файлы в бинарник (используем swiftc, а не xcodebuild)
+    - name: Compile Swift Files
+      run: |
+        xcrun swiftc -sdk $(xcrun --sdk iphoneos --show-sdk-path) \
+          -target arm64-apple-ios14.0 \
+          -framework SwiftUI -framework UIKit -framework CoreNFC \
+          -o build/Nfclight.app/Nfclight \
+          nfclight/nfclightApp.swift \
+          nfclight/ContentView.swift \
+          nfclight/NFCManager.swift
 
-      # 4. Загрузка готового файла (появится в разделе Actions)
-      - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Nfclight-ipa
-          path: Nfclight-unsigned.ipa
-          retention-days: 7
+    # Создаем Info.plist
+    - name: Create Info.plist
+      run: |
+        cat << 'EOF' > build/Nfclight.app/Info.plist
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0">
+        <dict>
+            <key>CFBundleExecutable</key>
+            <string>Nfclight</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.yourname.nfclight</string>
+            <key>CFBundleName</key>
+            <string>nfclight</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>NFCReaderUsageDescription</key>
+            <string>Для сканирования NFC меток</string>
+            <key>UILaunchScreen</key>
+            <dict/>
+            <key>UIApplicationSceneManifest</key>
+            <dict>
+                <key>UIApplicationSupportsMultipleScenes</key>
+                <false/>
+            </dict>
+        </dict>
+        </plist>
+        EOF
+
+    # Упаковываем в IPA
+    - name: Package IPA
+      run: |
+        cp -R build/Nfclight.app build/Payload/
+        cd build
+        zip -qry Nfclight-unsigned.ipa Payload
+
+    # Загружаем результат
+    - name: Upload Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Nfclight-unsigned
+        path: build/Nfclight-unsigned.ipa
