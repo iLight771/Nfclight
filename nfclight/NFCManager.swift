@@ -22,7 +22,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         case read
         case write(String)
         case lock
-        case erase // <--- НОВОЕ ДЕЙСТВИЕ
+        case erase
     }
     
     func startSession(action: Action) {
@@ -69,7 +69,7 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
             writeTag(tag, uid: uidString, text: text, session: session)
         case .lock:
             lockTag(tag, uid: uidString, session: session)
-        case .erase: // <--- НОВЫЙ ВЫЗОВ
+        case .erase:
             eraseTag(tag, uid: uidString, session: session)
         }
     }
@@ -125,7 +125,6 @@ class NFCManager: NSObject, ObservableObject, NFCTagReaderSessionDelegate {
         }
     }
     
-    // НОВЫЙ МЕТОД: Очистка метки (запись пустого NDEF)
     private func eraseTag(_ tag: NFCMiFareTag, uid: String, session: NFCTagReaderSession) {
         let emptyMessage = NFCNDEFMessage(records: [])
         
